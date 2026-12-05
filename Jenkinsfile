@@ -48,9 +48,10 @@ pipeline {
                         -dest:iisApp="${iisApplicationName}",ComputerName="${targetComputerName}",UserName="%USERNAME%",Password="%PASSWORD%",AuthType="Basic" ^
                         -skip:Directory="\\.git" ^
                         -skip:Directory="\\.venv" ^
+                        -skip:Directory="\\\\venv" ^
                         -skip:Directory="__pycache__" ^
-                        -skip:Directory="\\uploads" ^
-                        -skip:Directory="\\outputs" ^
+                        -skip:Directory="\\\\uploads" ^
+                        -skip:Directory="\\\\outputs" ^
                         -skip:File="\\.env\$" ^
                         -skip:File="start\\.log" ^
                         -allowUntrusted
