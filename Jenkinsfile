@@ -70,7 +70,7 @@ pipeline {
                         "C:\\Program Files (x86)\\IIS\\Microsoft Web Deploy V3\\msdeploy.exe" ^
                         -verb:sync ^
                         -source:runCommand="${siteRootPath}\\scripts\\restart.cmd",waitInterval=20000,waitAttempts=6 ^
-                        -dest:runCommand,ComputerName="${targetComputerName}",UserName="%USERNAME%",Password="%PASSWORD%",AuthType="Basic" ^
+                        -dest:auto,ComputerName="${targetComputerName}",UserName="%USERNAME%",Password="%PASSWORD%",AuthType="Basic" ^
                         -allowUntrusted
                     """.stripIndent().trim())
                 }
