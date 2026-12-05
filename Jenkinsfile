@@ -53,7 +53,7 @@ pipeline {
                         -skip:Directory="\\\\uploads" ^
                         -skip:Directory="\\\\outputs" ^
                         -skip:File="\\.env\$" ^
-                        -skip:File="start\\.log" ^
+                        -skip:File="\\.log\$" ^
                         -allowUntrusted
                     """.stripIndent().trim())
                 }
@@ -69,11 +69,19 @@ pipeline {
                     bat("""
                         "C:\\Program Files (x86)\\IIS\\Microsoft Web Deploy V3\\msdeploy.exe" ^
                         -verb:sync ^
-                        -source:runCommand="${siteRootPath}\\scripts\\restart.cmd",waitInterval=20000,waitAttempts=1 ^
+                        -source:runCommand="${siteRootPath}\\scripts\\restart.cmd",waitInterval=20000,waitAttempts=6 ^
                         -dest:runCommand,ComputerName="${targetComputerName}",UserName="%USERNAME%",Password="%PASSWORD%",AuthType="Basic" ^
                         -allowUntrusted
                     """.stripIndent().trim())
                 }
+            }
+        }
+
+        stage('Verify') {
+            steps {
+                // Fails the build unless this app answers. The first deploy installs packages,
+                // so allow several minutes. /kb-materials exists only in this application.
+                bat 'curl.exe --fail --silent --show-error --retry 30 --retry-delay 15 https://hizoconstructiondev.coolkaru.com/kb-materials'
             }
         }
     }
