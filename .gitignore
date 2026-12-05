@@ -19,6 +19,9 @@ htmlcov/
 uploads/
 outputs/
 
+# Server logs
+*.log
+
 # OS specific files
 .DS_Store
 Thumbs.db
