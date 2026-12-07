@@ -5,12 +5,17 @@ import math
 import re
 import urllib.request
 import urllib.error
+import hashlib
 import fitz  # PyMuPDF
 from PIL import Image
 from io import BytesIO
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
+
+# uploads/ survives deployments, so cached dimensions are tied to the code that produced them.
+with open(__file__, "rb") as _src:
+    _CACHE_VERSION = hashlib.sha256(_src.read()).hexdigest()[:12]
 
 class TakeoffService:
 
@@ -1227,6 +1232,8 @@ RESPOND WITH VALID JSON ONLY matching this structure:
                     cached = json.load(f)
                 cached_p = cached.get("perimeter")
                 cached_d = cached.get("depth")
+                if cached.get("version") != _CACHE_VERSION:
+                    raise ValueError("dimension cache was written by different takeoff code")
                 p_ok = (not requires_perimeter) or (cached_p and cached_p.get("value_mm"))
                 d_ok = (not requires_depth) or (cached_d and cached_d.get("value_mm"))
                 if p_ok and d_ok:
@@ -1841,7 +1848,7 @@ RESPOND WITH VALID JSON ONLY matching this structure:
             
             below_grade_kws = ["grade", "sol fini", "sol", "remblai", "terrain fini", "below grade", "contact terre", "sous terre", "ragréer", "ragreer", "apparent", "fondation apparente"]
             exposure_kws = ["exposure", "dégagement", "hors sol", "above grade", "saillie"]
-            wall_kws = ["wall", "mur", "hauteur", "height", "fondation", "foundation", "vertical", "détail", "detail", "coupe", "section", "béton", "concrete"]
+            wall_kws = ["fondation", "foundation", "sous-sol", "concrete wall", "poured concrete", "mur de béton", "mur béton"]
             explicit_foundation_kws = ["fondation", "foundation", "below grade", "sol fini", "remblai", "sous-sol"]
             footing_kws = ["footing", "semelle", "heel", "embase"]
 
@@ -1870,7 +1877,7 @@ RESPOND WITH VALID JSON ONLY matching this structure:
                                     grade_to_footing_h = val_num
                                     grade_raw = str(val)
                                     grade_page = p
-                        elif (any(k in context for k in wall_kws) or not context or context in ["dimension", "height", "hauteur"]) and depth_min <= val_num <= depth_max:
+                        elif any(k in context for k in wall_kws) and depth_min <= val_num <= depth_max:
                             if val_num <= 3500 or any(k in context for k in ["fondation", "foundation", "below grade"]):
                                 if total_wall_h is None or val_num > total_wall_h:
                                     total_wall_h = val_num
@@ -2211,7 +2218,7 @@ RESPOND WITH VALID JSON ONLY matching this structure:
         if cache_file and (perimeter_data or depth_data):
             try:
                 with open(cache_file, "w", encoding="utf-8") as f:
-                    json.dump({"perimeter": perimeter_data, "depth": depth_data}, f, indent=2, ensure_ascii=False)
+                    json.dump({"version": _CACHE_VERSION, "perimeter": perimeter_data, "depth": depth_data}, f, indent=2, ensure_ascii=False)
             except Exception as e:
                 print(f"[TakeoffService] Failed to save takeoff dimensions cache: {e}")
 
