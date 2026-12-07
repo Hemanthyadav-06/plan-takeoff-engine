@@ -1235,7 +1235,8 @@ RESPOND WITH VALID JSON ONLY matching this structure:
                 if cached.get("version") != _CACHE_VERSION:
                     raise ValueError("dimension cache was written by different takeoff code")
                 p_ok = (not requires_perimeter) or (cached_p and cached_p.get("value_mm"))
-                d_ok = (not requires_depth) or (cached_d and cached_d.get("value_mm"))
+                d_val_mm = cached_d.get("value_mm") if isinstance(cached_d, dict) else None
+                d_ok = (not requires_depth) or (cached_d and d_val_mm and d_val_mm <= 3500)
                 if p_ok and d_ok:
                     return cached_p or {}, cached_d or {}
             except Exception:
@@ -1872,13 +1873,13 @@ RESPOND WITH VALID JSON ONLY matching this structure:
                             exposure_h = val_num
                             exposure_raw = str(val)
                         elif any(k in context for k in below_grade_kws) and depth_min <= val_num <= depth_max:
-                            if val_num <= 3500 or any(k in context for k in ["fondation", "foundation", "below grade"]):
+                            if val_num <= 3500:
                                 if grade_to_footing_h is None or val_num > grade_to_footing_h:
                                     grade_to_footing_h = val_num
                                     grade_raw = str(val)
                                     grade_page = p
                         elif any(k in context for k in wall_kws) and depth_min <= val_num <= depth_max:
-                            if val_num <= 3500 or any(k in context for k in ["fondation", "foundation", "below grade"]):
+                            if val_num <= 3500:
                                 if total_wall_h is None or val_num > total_wall_h:
                                     total_wall_h = val_num
                                     wall_raw = str(val)
