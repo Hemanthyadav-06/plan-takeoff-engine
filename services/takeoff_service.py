@@ -1841,16 +1841,22 @@ RESPOND WITH VALID JSON ONLY matching this structure:
             
             below_grade_kws = ["grade", "sol fini", "sol", "remblai", "terrain fini", "below grade", "contact terre", "sous terre", "ragréer", "ragreer", "apparent", "fondation apparente"]
             exposure_kws = ["exposure", "dégagement", "hors sol", "above grade", "saillie"]
-            wall_kws = ["wall", "mur", "hauteur", "height", "fondation", "foundation", "vertical", "détail", "detail", "coupe", "section", "béton", "concrete", "élévation", "elevation"]
+            wall_kws = ["wall", "mur", "hauteur", "height", "fondation", "foundation", "vertical", "détail", "detail", "coupe", "section", "béton", "concrete"]
+            explicit_foundation_kws = ["fondation", "foundation", "below grade", "sol fini", "remblai", "sous-sol"]
             footing_kws = ["footing", "semelle", "heel", "embase"]
 
             for p in candidate_section_pages:
+                is_elevation_sheet = section_priority(p) >= 3
                 for m in p.get("measurements", []):
                     context = str(m.get("associatedElement", "")).lower()
                     val = m.get("value")
                     val_num = self._parse_dim_to_mm(val)
 
                     if val_num is not None:
+                        # On elevation sheets, only accept measurements explicitly tied to foundation/below-grade
+                        # so full building facade heights (e.g. 7767 mm) are never treated as foundation depth.
+                        if is_elevation_sheet and not any(k in context for k in explicit_foundation_kws):
+                            continue
                         if any(k in context for k in footing_kws) and (100 <= val_num <= 1000 or int(depth_min * 0.15) <= val_num <= int(depth_max * 0.4)):
                             footing_h = val_num
                             footing_raw = str(val)
@@ -1859,15 +1865,17 @@ RESPOND WITH VALID JSON ONLY matching this structure:
                             exposure_h = val_num
                             exposure_raw = str(val)
                         elif any(k in context for k in below_grade_kws) and depth_min <= val_num <= depth_max:
-                            if grade_to_footing_h is None or val_num > grade_to_footing_h:
-                                grade_to_footing_h = val_num
-                                grade_raw = str(val)
-                                grade_page = p
+                            if val_num <= 3500 or any(k in context for k in ["fondation", "foundation", "below grade"]):
+                                if grade_to_footing_h is None or val_num > grade_to_footing_h:
+                                    grade_to_footing_h = val_num
+                                    grade_raw = str(val)
+                                    grade_page = p
                         elif (any(k in context for k in wall_kws) or not context or context in ["dimension", "height", "hauteur"]) and depth_min <= val_num <= depth_max:
-                            if total_wall_h is None or val_num > total_wall_h:
-                                total_wall_h = val_num
-                                wall_raw = str(val)
-                                wall_page = p
+                            if val_num <= 3500 or any(k in context for k in ["fondation", "foundation", "below grade"]):
+                                if total_wall_h is None or val_num > total_wall_h:
+                                    total_wall_h = val_num
+                                    wall_raw = str(val)
+                                    wall_page = p
 
             primary_sec_p = candidate_section_pages[0] if candidate_section_pages else {}
 
